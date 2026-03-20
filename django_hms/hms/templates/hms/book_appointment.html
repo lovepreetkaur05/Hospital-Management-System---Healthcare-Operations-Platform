@@ -1,0 +1,58 @@
+{% extends 'hms/base.html' %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+    <div class="col-lg-8 col-xl-7">
+
+        <div class="d-flex align-items-center mb-4 pb-2 border-bottom">
+            <a href="{% url 'patient_dashboard' %}" class="btn btn-sm btn-light rounded-circle me-3 text-muted"
+                style="width: 36px; height: 36px; line-height: 24px;">
+                <i class="fas fa-arrow-left"></i>
+            </a>
+            <div>
+                <h3 class="mb-0 fw-bold">Book an Appointment</h3>
+                <p class="text-muted mb-0 small">Schedule a visit with our specialists</p>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-body p-4 p-md-5">
+                <form method="post">
+                    {% csrf_token %}
+
+                    <div class="mb-4">
+                        <label class="form-label text-dark fw-semibold"><i
+                                class="fas fa-user-md text-primary me-2"></i>Select Doctor</label>
+                        {{ form.doctor }}
+                    </div>
+
+                    <div class="row mb-4">
+                        <div class="col-md-6 mb-4 mb-md-0">
+                            <label class="form-label text-dark fw-semibold"><i
+                                    class="far fa-calendar-alt text-primary me-2"></i>Date</label>
+                            <input type="date" name="date" class="form-control form-control-lg" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-dark fw-semibold"><i
+                                    class="far fa-clock text-primary me-2"></i>Time</label>
+                            <input type="time" name="time" class="form-control form-control-lg" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-4 pb-2">
+                        <label class="form-label text-dark fw-semibold"><i
+                                class="fas fa-notes-medical text-primary me-2"></i>Symptoms / Reason for Visit</label>
+                        <textarea name="symptoms" class="form-control" rows="4"
+                            placeholder="Please describe your symptoms briefly..." required></textarea>
+                    </div>
+
+                    <div class="d-grid gap-2 mt-2">
+                        <button type="submit" class="btn btn-primary btn-lg rounded-pill fw-bold shadow-sm py-3">Confirm
+                            Appointment</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

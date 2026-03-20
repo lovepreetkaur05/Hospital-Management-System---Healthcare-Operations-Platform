@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Assignments - Mini LMS</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .assignment-card { 
+            background: white; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 8px; 
+            border-left: 5px solid #007bff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .submit-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <h2>My Assignments</h2>
+        <button onclick="window.location.href='courses.html'">Back to Dashboard</button>
+    </div>
+
+    <div class="container">
+        <h3>1. Available Assignments</h3>
+        <div id="assignment-list">Loading assignments...</div>
+
+        <div class="submit-section">
+            <h3>2. Submit Assignment</h3>
+            <label for="assign-select">Select Assignment:</label>
+            <select id="assign-select" style="width:100%; padding:10px; margin-bottom:15px;"></select>
+            
+            <label for="sub-content">Your Answer / Content:</label>
+            <textarea id="sub-content" placeholder="Enter your submission text here..." style="width:100%; height:150px;"></textarea>
+            
+            <button onclick="submitAssignment()" style="background:#28a745; margin-top:15px;">Submit to Instructor</button>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('accessToken');
+
+        async function loadAssignments() {
+            // GET /api/courses/assignments/ 
+            const res = await fetch('http://127.0.0.1:8000/api/courses/assignments/', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const assignments = await res.json();
+            
+            const list = document.getElementById('assignment-list');
+            const select = document.getElementById('assign-select');
+            
+            list.innerHTML = '';
+            select.innerHTML = '<option value="">-- Choose Assignment --</option>';
+
+            if (assignments.length === 0) {
+                list.innerHTML = "<p>No assignments posted yet.</p>";
+                return;
+            }
+
+            assignments.forEach(asn => {
+                // Display in list
+                list.innerHTML += `
+                    <div class="assignment-card">
+                        <h4>${asn.title}</h4>
+                        <p><strong>Due Date:</strong> ${new Date(asn.due_date).toLocaleString()}</p>
+                    </div>`;
+                
+                // Add to dropdown
+                let opt = document.createElement('option');
+                opt.value = asn.id;
+                opt.innerText = asn.title;
+                select.appendChild(opt);
+            });
+        }
+
+        async function submitAssignment() {
+            const assignmentId = document.getElementById('assign-select').value;
+            const content = document.getElementById('sub-content').value;
+
+            if (!assignmentId || !content) {
+                alert("Please select an assignment and enter content.");
+                return;
+            }
+
+            // POST /api/courses/submissions/ [cite: 35]
+            const res = await fetch('http://127.0.0.1:8000/api/courses/submissions/', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ 
+                    assignment: assignmentId, 
+                    content: content 
+                })
+            });
+
+            if (res.ok) {
+                alert("Assignment submitted successfully!");
+                document.getElementById('sub-content').value = '';
+                loadAssignments();
+            } else {
+                const errorData = await res.json();
+                alert("Error: " + JSON.stringify(errorData));
+            }
+        }
+
+        if (!token) window.location.href = 'index.html';
+        loadAssignments();
+    </script>
+</body>
+</html>

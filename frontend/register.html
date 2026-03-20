@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Register - Mini LMS</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h2>Create Account</h2>
+        <input type="text" id="reg-username" placeholder="Username">
+        <input type="email" id="reg-email" placeholder="Email">
+        <input type="password" id="reg-password" placeholder="Password">
+        <label>I am a:</label>
+        <select id="reg-role" style="width:100%; padding:10px; margin:10px 0;">
+            <option value="student">Student</option>
+            <option value="instructor">Instructor</option>
+        </select>
+        <button onclick="register()">Register</button>
+        <p><a href="index.html">Back to Login</a></p>
+    </div>
+    <script>
+        async function register() {
+            const username = document.getElementById('reg-username').value;
+            const email = document.getElementById('reg-email').value;
+            const password = document.getElementById('reg-password').value;
+            const role = document.getElementById('reg-role').value;
+
+            const res = await fetch('http://127.0.0.1:8000/api/accounts/register/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, email, password, role })
+            });
+            if (res.ok) {
+                alert("Registration successful!");
+                window.location.href = 'index.html';
+            } else {
+                alert("Registration failed.");
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard - Mini LMS</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .card { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 8px; background: white; position: relative; }
+        .btn-delete { color: white; background: #dc3545; border: none; padding: 5px 10px; cursor: pointer; border-radius: 4px; float: right; margin-left: 5px; }
+        .instructor-panel { background: #f1f3f5; padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #dee2e6; }
+        .section-title { margin-top: 20px; color: #333; border-left: 5px solid #007bff; padding-left: 10px; }
+        .sub-box { background: #fff; border: 1px dashed #bbb; padding: 10px; margin: 5px 0; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <h2>Welcome, <span id="user-display">User</span></h2>
+        <button onclick="logout()">Logout</button>
+    </div>
+
+    <div id="instructor-portal" style="display:none;" class="instructor-panel">
+        <h3 style="color:#007bff;">Instructor Dashboard</h3>
+        <div class="container">
+            <h4>1. Manage Courses</h4>
+            <input type="text" id="c-title" placeholder="Course Title">
+            <textarea id="c-desc" placeholder="Course Description"></textarea>
+            <button onclick="createCourse()">Create Course</button>
+        </div>
+        <hr>
+        <div class="container">
+            <h4>2. Manage Assignments</h4>
+            <select id="course-dropdown" style="width:100%; padding:10px; margin-bottom:10px;"></select>
+            <input type="text" id="a-title" placeholder="Assignment Name">
+            <input type="datetime-local" id="a-date">
+            <button onclick="createAssignment()" style="background:#28a745;">Post Assignment</button>
+        </div>
+        <hr>
+        <h4>Assignments You've Posted</h4>
+        <div id="instructor-assignments-list"></div>
+        <hr>
+        <h4>Student Submissions</h4>
+        <div id="instructor-submissions-list"></div>
+    </div>
+
+    <div id="student-portal" style="display:none;">
+        <h2 class="section-title">My Enrolled Courses</h2>
+        <div id="enrolled-list"></div>
+        <button onclick="window.location.href='assignments.html'" style="margin-top:15px; background:#28a745;">View & Submit Assignments</button>
+    </div>
+
+    <h2 class="section-title">All Available Courses</h2>
+    <div id="all-courses"></div>
+
+    <script>
+        const token = localStorage.getItem('accessToken');
+        const userRole = localStorage.getItem('userRole');
+        const username = localStorage.getItem('username');
+
+        async function init() {
+            if (!token) { window.location.href = 'index.html'; return; }
+            document.getElementById('user-display').innerText = username || userRole;
+
+            if (userRole === 'instructor') {
+                document.getElementById('instructor-portal').style.display = 'block';
+                loadInstructorData();
+            } else {
+                document.getElementById('student-portal').style.display = 'block';
+                loadEnrolled();
+            }
+            loadAll();
+        }
+
+        async function loadInstructorData() {
+            // Load Submissions
+            const subRes = await fetch('http://127.0.0.1:8000/api/courses/instructor-submissions/', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const subs = await subRes.json();
+            document.getElementById('instructor-submissions-list').innerHTML = subs.map(s => `
+                <div class="sub-box">
+                    <b>${s.student_name}</b> submitted to <i>${s.assignment_title}</i>:<br>
+                    <p style="color:#555;">${s.content}</p>
+                </div>
+            `).join('') || "No submissions yet.";
+
+            // Load Assignments
+            const asnRes = await fetch('http://127.0.0.1:8000/api/courses/assignments/', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const asns = await asnRes.json();
+            document.getElementById('instructor-assignments-list').innerHTML = asns.map(a => `
+                <div class="card">
+                    <button class="btn-delete" onclick="deleteAssignment(${a.id})">Delete Assignment</button>
+                    <b>${a.title}</b> (Due: ${new Date(a.due_date).toLocaleString()})
+                </div>
+            `).join('') || "No assignments created.";
+        }
+
+        async function loadAll() {
+            const res = await fetch('http://127.0.0.1:8000/api/courses/');
+            const data = await res.json();
+            const list = document.getElementById('all-courses');
+            const dropdown = document.getElementById('course-dropdown');
+            
+            list.innerHTML = '';
+            if(dropdown) dropdown.innerHTML = '<option value="">-- Select Course --</option>';
+
+            data.forEach(c => {
+                let actionBtn = (userRole === 'student') ? `<button onclick="enroll(${c.id})">Enroll</button>` : '';
+                let delBtn = (userRole === 'instructor') ? `<button class="btn-delete" onclick="deleteCourse(${c.id})">Delete Course</button>` : '';
+                
+                list.innerHTML += `
+                    <div class="card">
+                        ${delBtn}
+                        <h3>${c.title}</h3>
+                        <p>${c.description}</p>
+                        ${actionBtn}
+                    </div>`;
+                
+                if(dropdown) {
+                    let opt = document.createElement('option');
+                    opt.value = c.id;
+                    opt.innerText = c.title;
+                    dropdown.appendChild(opt);
+                }
+            });
+        }
+
+        async function deleteAssignment(id) {
+            if(!confirm("Delete this assignment?")) return;
+            await fetch(`http://127.0.0.1:8000/api/courses/assignments/${id}/`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            loadInstructorData();
+        }
+
+        async function deleteCourse(id) {
+            if(!confirm("Delete this course and all its data?")) return;
+            await fetch(`http://127.0.0.1:8000/api/courses/${id}/`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            loadAll();
+            if(userRole === 'instructor') loadInstructorData();
+        }
+
+        async function createCourse() {
+            const title = document.getElementById('c-title').value;
+            const description = document.getElementById('c-desc').value;
+            await fetch('http://127.0.0.1:8000/api/courses/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ title, description })
+            });
+            loadAll();
+        }
+
+        async function createAssignment() {
+            const title = document.getElementById('a-title').value;
+            const date = document.getElementById('a-date').value;
+            const courseId = document.getElementById('course-dropdown').value;
+            await fetch('http://127.0.0.1:8000/api/courses/assignments/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ title, due_date: date, course: courseId })
+            });
+            loadInstructorData();
+        }
+
+        async function loadEnrolled() {
+            const res = await fetch('http://127.0.0.1:8000/api/courses/enrolled/', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            document.getElementById('enrolled-list').innerHTML = data.map(c => `<div class="card"><h3>${c.title} ✅</h3></div>`).join('');
+        }
+
+        async function enroll(id) {
+            await fetch('http://127.0.0.1:8000/api/courses/enroll/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ course: id })
+            });
+            loadEnrolled();
+        }
+
+        function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+        init();
+    </script>
+</body>
+</html>
